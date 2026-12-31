@@ -75,6 +75,22 @@ static UIColor * __attribute__((ns_returns_retained)) eeveeColorInitRGBA(id __at
     return sOrigColorInitRGBA(self_, _cmd, r, g, b, a);
 }
 
+static BOOL isArtistHeaderLabel(UILabel *label) { 
+    if (!label.font || label.font.pointSize < 26.0) return NO; 
+    UIView *parent = label.superview; 
+    int depth = 0; 
+    while (parent && depth < 8) { 
+        NSString *cls = NSStringFromClass([parent class]); 
+        if ([cls containsString:@"Artist"] || [cls containsString:@"EntityHeader"]) { 
+            return YES; 
+        } 
+        parent = parent.superview; 
+        depth++; 
+    } 
+    returnNO; 
+}
+
+
 int EeveeInstallColorSwaps(BOOL amoled, NSInteger accentRGB) {
     static dispatch_once_t once;
     __block int count = 0;
@@ -107,6 +123,20 @@ int EeveeInstallColorSwaps(BOOL amoled, NSInteger accentRGB) {
         if (!sAccentOn) return;
         SWIZZLE_CGCOLOR_SETTER(CAShapeLayer.class, @selector(setFillColor:));
         SWIZZLE_CGCOLOR_SETTER(CAShapeLayer.class, @selector(setStrokeColor:));
+
+        Method labelColor = class_getInstanceMethod(UILabel.class, @selector(setTextColor:)); 
+        if (labelColor) { 
+            void (*orig)(id, SEL, UIColor *) = (void(*)(id, SEL, UIColor *))method_getImplementation(labelColor); 
+            method_setImplementation(labelColor, imp_implementationWithBlock(^(UILabel *self_, UIColor *color) { 
+                if (sAccentOn && isArtistHeaderLabel(self_)) { 
+                    UIColor *accent = [UIColor colorWithRed:sAccent[0] green:sAccent[1] blue:sAccent[2] alpha:1.0]; 
+                    orig(self_, @selector(setTextColor:), accent);
+                    return; 
+                } 
+                orig(self_, @selector(setTextColor:), color); 
+            })); 
+            count++; 
+        }
 
         Method init = class_getInstanceMethod(UIColor.class, @selector(initWithRed:green:blue:alpha:));
         if (init) {
