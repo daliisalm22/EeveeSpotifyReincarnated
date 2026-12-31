@@ -75,21 +75,23 @@ static UIColor * __attribute__((ns_returns_retained)) eeveeColorInitRGBA(id __at
     return sOrigColorInitRGBA(self_, _cmd, r, g, b, a);
 }
 
-static BOOL isArtistHeaderLabel(UILabel *label) { 
-    if (!label.font || label.font.pointSize < 26.0) return NO; 
-    UIView *parent = label.superview; 
-    int depth = 0; 
-    while (parent && depth < 8) { 
-        NSString *cls = NSStringFromClass([parent class]); 
-        if ([cls containsString:@"Artist"] || [cls containsString:@"EntityHeader"]) { 
-            return YES; 
-        } 
-        parent = parent.superview; 
-        depth++; 
-    } 
-    return NO; 
+static BOOL isArtistHeaderLabel(UILabel *label) {
+    if (!label.font || label.font.pointSize < 28.0) return NO;
+    UIView *parent = label.superview;
+    int depth = 0;
+    while (parent && depth < 14) {
+        NSString *cls = NSStringFromClass([parent class]);
+        if ([cls containsString:@"Artist"] ||
+            [cls containsString:@"EntityHeader"] ||
+            [cls containsString:@"HeaderView"] ||
+            [cls containsString:@"Hero"]) {
+            return YES;
+        }
+        parent = parent.superview;
+        depth++;
+    }
+    return NO;
 }
-
 
 int EeveeInstallColorSwaps(BOOL amoled, NSInteger accentRGB) {
     static dispatch_once_t once;
@@ -124,18 +126,34 @@ int EeveeInstallColorSwaps(BOOL amoled, NSInteger accentRGB) {
         SWIZZLE_CGCOLOR_SETTER(CAShapeLayer.class, @selector(setFillColor:));
         SWIZZLE_CGCOLOR_SETTER(CAShapeLayer.class, @selector(setStrokeColor:));
 
-        Method labelColor = class_getInstanceMethod(UILabel.class, @selector(setTextColor:)); 
-        if (labelColor) { 
-            void (*orig)(id, SEL, UIColor *) = (void(*)(id, SEL, UIColor *))method_getImplementation(labelColor); 
-            method_setImplementation(labelColor, imp_implementationWithBlock(^(UILabel *self_, UIColor *color) { 
-                if (sAccentOn && isArtistHeaderLabel(self_)) { 
-                    UIColor *accent = [UIColor colorWithRed:sAccent[0] green:sAccent[1] blue:sAccent[2] alpha:1.0]; 
+        Method labelColor = class_getInstanceMethod(UILabel.class, @selector(setTextColor:));
+        if (labelColor) {
+            void (*orig)(id, SEL, UIColor *) = (void (*)(id, SEL, UIColor *))method_getImplementation(labelColor);
+            method_setImplementation(labelColor, imp_implementationWithBlock(^(UILabel *self_, UIColor *color) {
+                if (sAccentOn && isArtistHeaderLabel(self_)) {
+                    UIColor *accent = [UIColor colorWithRed:sAccent[0] green:sAccent[1] blue:sAccent[2] alpha:1.0];
                     orig(self_, @selector(setTextColor:), accent);
-                    return; 
-                } 
-                orig(self_, @selector(setTextColor:), color); 
-            })); 
-            count++; 
+                    return;
+                }
+                orig(self_, @selector(setTextColor:), color);
+            }));
+            count++;
+        }
+
+        Method attrText = class_getInstanceMethod(UILabel.class, @selector(setAttributedText:));
+        if (attrText) {
+            void (*origAttr)(id, SEL, NSAttributedString *) = (void (*)(id, SEL, NSAttributedString *))method_getImplementation(attrText);
+            method_setImplementation(attrText, imp_implementationWithBlock(^(UILabel *self_, NSAttributedString *attrStr) {
+                if (sAccentOn && attrStr.length > 0 && isArtistHeaderLabel(self_)) {
+                    NSMutableAttributedString *pinkStr = [attrStr mutableCopy];
+                    UIColor *accent = [UIColor colorWithRed:sAccent[0] green:sAccent[1] blue:sAccent[2] alpha:1.0];
+                    [pinkStr addAttribute:NSForegroundColorAttributeName value:accent range:NSMakeRange(0, pinkStr.length)];
+                    origAttr(self_, @selector(setAttributedText:), pinkStr);
+                    return;
+                }
+                origAttr(self_, @selector(setAttributedText:), attrStr);
+            }));
+            count++;
         }
 
         Method init = class_getInstanceMethod(UIColor.class, @selector(initWithRed:green:blue:alpha:));
