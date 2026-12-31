@@ -11,11 +11,7 @@ jobs:
 
       - name: Install Theos & Build
         run: |
-          sudo apt-get update && sudo apt-get install -y fakeroot git perl zip curl build-essential clang
-          git clone --recursive https://github.com $HOME/theos
-          curl -LO https://github.com
-          unzip master.zip -d $HOME/theos/sdks
-          mv $HOME/theos/sdks/sdks-master/*.sdk $HOME/theos/sdks/
+          bash -c "$(curl -fsSL https://githubusercontent.com)"
           export THEOS=$HOME/theos
           make package FINALPACKAGE=1
           find .theos/obj -name "*.dylib" -exec cp {} EeveeSpotify.dylib \;
