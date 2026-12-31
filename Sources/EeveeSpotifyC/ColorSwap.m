@@ -2,7 +2,7 @@
 #import <objc/runtime.h>
 #import <stdatomic.h>
 #import "Tweak.h"
-
+ 
 // Spotify's base surface (#121212) and brand greens are each one token, so they're swapped where colors are born.
 static BOOL sAmoled;
 static BOOL sAccentOn;
