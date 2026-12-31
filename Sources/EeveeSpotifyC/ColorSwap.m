@@ -87,7 +87,7 @@ static BOOL isArtistHeaderLabel(UILabel *label) {
         parent = parent.superview; 
         depth++; 
     } 
-    returnNO; 
+    return NO; 
 }
 
 
